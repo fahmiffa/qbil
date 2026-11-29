@@ -77,6 +77,10 @@ class IsolateCustomerJob implements ShouldQueue
                             $mikrotik->removePppActive($this->customer->username);
                             Log::info("Customer {$this->customer->name} (PPPoE) disabled due to expiration FROM {$this->customer->user->name}");
                         }
+
+                        $invoice = $hasUnpaid->first();
+                        \App\Jobs\SendSuspendWhatsappJob::dispatch($invoice, null, true);
+
                     } catch (\Exception $e) {
                         Log::error("Failed to isolate customer {$this->customer->name} on Mikrotik: " . $e->getMessage());
                     }
