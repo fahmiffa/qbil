@@ -33,14 +33,15 @@ class IsolateCustomerJob implements ShouldQueue
     public function handle(): void
     {
         try {
-            // Pengecekan: Jika pelanggan sudah membayar tagihan bulan ini, batalkan isolir
+            // Pengecekan: Ambil tagihan yang belum dibayar periode ini
             $currentPeriod = now()->format('Y-m');
-            $hasUnpaid = $this->customer->invoices()
+            $invoice = $this->customer->invoices()
                 ->where('billing_period', $currentPeriod)
                 ->where('status', 'unpaid')
-                ->exists();
+                ->latest()
+                ->first();
 
-            if (!$hasUnpaid) {
+            if (!$invoice) {
                 Log::info("Isolir dibatalkan untuk {$this->customer->name} karena tagihan periode {$currentPeriod} sudah dibayar.");
 
                 // Notify admin about cancellation
@@ -77,10 +78,6 @@ class IsolateCustomerJob implements ShouldQueue
                             $mikrotik->removePppActive($this->customer->username);
                             Log::info("Customer {$this->customer->name} (PPPoE) disabled due to expiration FROM {$this->customer->user->name}");
                         }
-
-                        $invoice = $hasUnpaid->first();
-                        \App\Jobs\SendSuspendWhatsappJob::dispatch($invoice, null, true);
-
                     } catch (\Exception $e) {
                         Log::error("Failed to isolate customer {$this->customer->name} on Mikrotik: " . $e->getMessage());
                     }
@@ -95,6 +92,9 @@ class IsolateCustomerJob implements ShouldQueue
                     'status' => 'suspended',
                     'isolated_at' => now(),
                 ]);
+
+                // Kirim notifikasi WhatsApp pemberitahuan isolir
+                \App\Jobs\SendSuspendWhatsappJob::dispatch($invoice, null, true);
 
                 // Notify admin about successful isolation
                 $user->notify(new \App\Notifications\SystemReportNotification(
