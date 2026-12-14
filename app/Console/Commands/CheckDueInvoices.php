@@ -44,6 +44,7 @@ class CheckDueInvoices extends Command
         $currentPeriod = $now->format('Y-m');
 
         foreach ($users as $user) {
+            Log::info("mulai cek isolir user".$user->name);
             if (!$user->hasFeature('static') && !$user->hasFeature('pppoe')) continue;
 
             $setting = $user->appSetting;
@@ -51,17 +52,18 @@ class CheckDueInvoices extends Command
 
             // Karena kita filter berdasarkan H:i tepat, kita tidak perlu lagi mengecek manual lessThan.
             // Tetap gunakan cache harian sebagai pengaman double execution jika scheduler terpanggil ulang.
-            $cacheKey = "isolate_run_" . $user->id . "_" . $now->format('Y-m-d');
-            if (\Illuminate\Support\Facades\Cache::has($cacheKey)) {
-                continue;
-            }
+            // $cacheKey = "isolate_run_" . $user->id . "_" . $now->format('Y-m-d');
+            // if (\Illuminate\Support\Facades\Cache::has($cacheKey)) {
+            //     continue;
+            // }
 
-            // Tandai sudah berjalan hari ini untuk user ini
-            \Illuminate\Support\Facades\Cache::put($cacheKey, true, now()->endOfDay());
+            // // Tandai sudah berjalan hari ini untuk user ini
+            // \Illuminate\Support\Facades\Cache::put($cacheKey, true, now()->endOfDay());
 
             $offsetDays = (int) $setting->isolate_days;
             $targetDate = $now->copy()->subDays($offsetDays);
 
+            Log::info("isolir ".$targetDate);
             // Cari pelanggan yang due_date-nya sudah mencapai ambang batas isolir
             $customers = Customer::where('user_id', $user->id)
                 ->where('status', 'active')

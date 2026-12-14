@@ -10,7 +10,11 @@ Artisan::command('inspire', function () {
 
 Schedule::command('invoice:generate')->everyMinute();
 Schedule::command('invoice:remind')->everyMinute()->withoutOverlapping();
+
+// isolir
 Schedule::command('billing:check-due')->everyMinute();
+
 Schedule::command('hotspot:cleanup-expired')->hourly();
 Schedule::command('voucher:cleanup')->hourly();
-Schedule::command('olt:reboot-scheduled')->everyMinute();
+
+// Schedule::command('olt:reboot-scheduled')->everyMinute();
