@@ -14,8 +14,8 @@ Schedule::command('invoice:remind')->everyMinute()->withoutOverlapping();
 // isolir
 Schedule::command('billing:check-due')->everyMinute();
 
-// Schedule::command('hotspot:cleanup-expired')->hourly();
-Schedule::command('hotspot:cleanup-expired')->everyMinute();
+Schedule::command('hotspot:cleanup-expired')->hourly();
+// Schedule::command('hotspot:cleanup-expired')->everyMinute();
 Schedule::command('voucher:cleanup')->hourly();
 
 // Schedule::command('olt:reboot-scheduled')->everyMinute();
