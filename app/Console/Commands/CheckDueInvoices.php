@@ -31,8 +31,8 @@ class CheckDueInvoices extends Command
     {
         $now = now();
         
-        // Log::info("[CheckDueInvoices] Memulai pengecekan isolir otomatis...");
-        // $this->info("Memulai pengecekan isolir otomatis...");
+        Log::info("[CheckDueInvoices] Memulai pengecekan isolir otomatis...");
+        $this->info("Memulai pengecekan isolir otomatis...");
 
         $users = \App\Models\User::with('appSetting')->get();
 
@@ -57,7 +57,7 @@ class CheckDueInvoices extends Command
             $customers = Customer::where('user_id', $user->id)
                 ->where('status', 'active')
                 ->whereNotNull('due_date')
-                ->whereDate('due_date', '=', $targetDate)
+                ->whereDate('due_date', '<=', $targetDate)
                 ->whereHas('invoices', function($query) use ($currentPeriod) {
                     $query->where('status', 'unpaid')
                         ->where('billing_period', $currentPeriod);
