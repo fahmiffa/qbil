@@ -27,6 +27,8 @@ class InvoiceManager extends Component
     public $filter_router = '';
     public $filter_payment_method = '';
     public $billing_period = '';
+    public $billing_month = '';
+    public $billing_year = '';
     public $perPage = 10;
     public $paid_at;
     public $selected_payment_method = '';
@@ -42,9 +44,29 @@ class InvoiceManager extends Component
 
     public function updated($property)
     {
-        if (in_array($property, ['search', 'filter_status', 'filter_due_date', 'filter_service_type', 'filter_router', 'filter_payment_method', 'billing_period', 'perPage'])) {
+        if (in_array($property, ['billing_month', 'billing_year'])) {
+            $this->syncBillingPeriod();
+        }
+
+        if (in_array($property, ['search', 'filter_status', 'filter_due_date', 'filter_service_type', 'filter_router', 'filter_payment_method', 'billing_period', 'billing_month', 'billing_year', 'perPage'])) {
             $this->resetPage();
         }
+    }
+
+    public function syncBillingPeriod()
+    {
+        if (!$this->billing_month || !$this->billing_year) {
+            return;
+        }
+
+        $month = (int) $this->billing_month;
+        $year = (int) $this->billing_year;
+
+        if ($month < 1 || $month > 12 || $year < 2000 || $year > 2100) {
+            return;
+        }
+
+        $this->billing_period = sprintf('%04d-%02d', $year, $month);
     }
 
 
@@ -62,7 +84,15 @@ class InvoiceManager extends Component
 
     public function mount()
     {
-        $this->billing_period = now()->format('Y-m');
+        $period = request()->query('billing_period', now()->format('Y-m'));
+
+        if (!is_string($period) || !preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', $period)) {
+            $period = now()->format('Y-m');
+        }
+
+        $this->billing_period = $period;
+        $this->billing_year = substr($period, 0, 4);
+        $this->billing_month = substr($period, 5, 2);
     }
 
     public function sortBy($field)
@@ -95,6 +125,11 @@ class InvoiceManager extends Component
 
     public function openGenerateModal()
     {
+        if ($this->billing_period && (!$this->billing_month || !$this->billing_year)) {
+            $this->billing_year = substr($this->billing_period, 0, 4);
+            $this->billing_month = substr($this->billing_period, 5, 2);
+        }
+
         $this->showGenerateModal = true;
         $this->selectedCustomers = [];
         $this->customerSearch = '';
@@ -104,7 +139,16 @@ class InvoiceManager extends Component
     {
         if ($this->checkDemoMode()) return;
 
-        $currentPeriod = $this->billing_period;
+        $month = (int) $this->billing_month;
+        $year = (int) $this->billing_year;
+
+        if ($month < 1 || $month > 12 || $year < 2000 || $year > 2100) {
+            $this->dispatch('toast', type: 'error', message: 'Silakan pilih bulan dan tahun yang valid.');
+            return;
+        }
+
+        $this->syncBillingPeriod();
+        $currentPeriod = sprintf('%04d-%02d', $year, $month);
         $customerIds = !empty($this->selectedCustomers) ? $this->selectedCustomers : null;
 
         // Dispatch job untuk generate bulk
@@ -619,7 +663,22 @@ class InvoiceManager extends Component
         $routers = \App\Models\Router::where('user_id', auth()->id())->orderBy('id')->get();
         $user_payment_methods = \App\Models\MethodPayment::where('user_id', auth()->id())->get();
 
-        return view('livewire.invoice-manager', compact('invoices', 'modalCustomers', 'selectedCustomerObjects', 'customersToIsolate', 'isolationTimeRemaining', 'isBeforeIsolation', 'availableServiceTypes', 'routers', 'user_payment_methods'))
+        $months = collect(range(1, 12))->mapWithKeys(function ($m) {
+            return [str_pad($m, 2, '0', STR_PAD_LEFT) => Carbon::create()->month($m)->translatedFormat('F')];
+        });
+
+        $currentYear = (int) now()->year;
+        $selectedYear = (int) ($this->billing_year ?: $currentYear);
+        $earliestPeriod = Invoice::whereHas('customer', function ($q) {
+            $q->where('user_id', auth()->id());
+        })->min('billing_period');
+        $earliestYear = $earliestPeriod ? (int) substr($earliestPeriod, 0, 4) : $currentYear;
+
+        $startYear = min($earliestYear, $selectedYear, $currentYear - 1);
+        $endYear = max($currentYear + 5, $selectedYear);
+        $years = range($startYear, $endYear);
+
+        return view('livewire.invoice-manager', compact('invoices', 'modalCustomers', 'selectedCustomerObjects', 'customersToIsolate', 'isolationTimeRemaining', 'isBeforeIsolation', 'availableServiceTypes', 'routers', 'user_payment_methods', 'months', 'years'))
             ->layout('layouts.app', ['header' => 'Daftar Invoice']);
     }
 }

@@ -55,16 +55,23 @@
                     {{-- Row 1: Period and Generate --}}
                     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                            <div class="relative min-w-[180px]">
-                                <select wire:model.live="billing_period" class="w-full bg-slate-50 dark:bg-slate-900 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm font-bold focus:ring-2 focus:ring-blue-500 outline-none appearance-none transition-all">
-                                    @php $currentYear = date('Y'); @endphp
-                                    @for($i = 1; $i <= 12; $i++)
-                                        @php
-                                        $monthValue=$currentYear . '-' . str_pad($i, 2, '0' , STR_PAD_LEFT);
-                                        $monthLabel=\Carbon\Carbon::create()->month($i)->translatedFormat('F');
-                                        @endphp
-                                        <option value="{{ $monthValue }}">{{ $monthLabel }} {{ $currentYear }}</option>
-                                        @endfor
+                            <div class="relative min-w-[150px]">
+                                <select wire:model.live="billing_month" class="w-full bg-slate-50 dark:bg-slate-900 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm font-bold focus:ring-2 focus:ring-blue-500 outline-none appearance-none transition-all">
+                                    @foreach($months as $monthValue => $monthLabel)
+                                        <option value="{{ $monthValue }}">{{ $monthLabel }}</option>
+                                    @endforeach
+                                </select>
+                                <div class="absolute inset-y-0 right-0 flex items-center px-3 pointer-events-none text-slate-400">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                    </svg>
+                                </div>
+                            </div>
+                            <div class="relative min-w-[110px]">
+                                <select wire:model.live="billing_year" class="w-full bg-slate-50 dark:bg-slate-900 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm font-bold focus:ring-2 focus:ring-blue-500 outline-none appearance-none transition-all">
+                                    @foreach($years as $year)
+                                        <option value="{{ $year }}">{{ $year }}</option>
+                                    @endforeach
                                 </select>
                                 <div class="absolute inset-y-0 right-0 flex items-center px-3 pointer-events-none text-slate-400">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -522,10 +529,29 @@
             <div class="inline-block align-bottom bg-white dark:bg-slate-800 rounded-3xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full border border-slate-200 dark:border-slate-700">
                 <div class="px-8 py-6 border-b border-slate-50 dark:border-slate-700">
                     <h3 class="text-xl font-black text-slate-800 dark:text-white tracking-tight">Generate Tagihan</h3>
-                    <p class="text-sm text-slate-500 mt-1">Periode: {{ \Carbon\Carbon::parse($billing_period)->translatedFormat('F Y') }}</p>
+                    <p class="text-sm text-slate-500 mt-1">Periode: {{ \Carbon\Carbon::parse($billing_year . '-' . $billing_month . '-01')->translatedFormat('F Y') }}</p>
                 </div>
 
                 <div class="px-8 py-6 space-y-6">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 ml-1">Bulan</label>
+                            <select wire:model.live="billing_month" class="w-full bg-slate-50 dark:bg-slate-900 dark:text-slate-200 border-none rounded-2xl px-4 py-3.5 focus:ring-2 focus:ring-blue-500 transition-all font-bold text-sm shadow-inner">
+                                @foreach($months as $monthValue => $monthLabel)
+                                    <option value="{{ $monthValue }}">{{ $monthLabel }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 ml-1">Tahun</label>
+                            <select wire:model.live="billing_year" class="w-full bg-slate-50 dark:bg-slate-900 dark:text-slate-200 border-none rounded-2xl px-4 py-3.5 focus:ring-2 focus:ring-blue-500 transition-all font-bold text-sm shadow-inner">
+                                @foreach($years as $year)
+                                    <option value="{{ $year }}">{{ $year }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
                     <div x-data="{ openSuggest: false }" @click.away="openSuggest = false">
                         <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 ml-1">Pilih Pelanggan (Kosongkan untuk SEMUA)</label>
                         <div class="relative">
