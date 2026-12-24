@@ -64,7 +64,7 @@
         }
 
         .voucher {
-            border: 1px solid #e5e7eb;
+            border: 1px solid #000000;
             border-radius: 6px;
             padding: 6px;
             display: flex;
@@ -89,25 +89,28 @@
             border-radius: 6px 6px 0 0;
         }
 
+
         .voucher-header {
             display: flex;
             flex-direction: column;
             align-items: center;
-            font-size: 8px;
+            font-size: 6px;
+            margin-bottom:2px;
             font-weight: 800;
             color: #1e40af;
             text-transform: uppercase;
             letter-spacing: 1px;
-            margin-top: 2px;
             line-height: 1.2;
         }
 
         .voucher-logo {
-            width: 24px;
-            height: 24px;
+            width: 30px;
+            height: 30px;
             object-fit: contain;
             margin-bottom: 2px;
         }
+
+        .voucher-qr { width: 32px; height: 32px; flex-shrink: 0; }
 
         .voucher-body {
             flex-grow: 1;
@@ -126,12 +129,13 @@
             margin-bottom: 2px;
         }
 
+
         .voucher-code {
-            font-size: 16px;
+            font-size: 14px;
             font-weight: 800;
             color: #111827;
             font-family: 'JetBrains Mono', monospace;
-            padding: 4px 8px;
+            /* padding: 4px 8px; */
             background-color: #f9fafb;
             border: 1px solid #f3f4f6;
             border-radius: 4px;
@@ -144,8 +148,7 @@
             align-items: center;
             width: 100%;
             border-top: 1px dashed #e5e7eb;
-            padding-top: 5px;
-            margin-top: 4px;
+            margin-top: 1px;
         }
 
         .voucher-duration {
@@ -239,21 +242,27 @@
             </div>
 
             <div class="voucher-body">
-                <div class="voucher-code-label">KODE AKSES</div>
-                <div class="voucher-code">{{ $v->username }}</div>
-                @if($v->username !== $v->password && $v->password)
-                <div class="voucher-code-label" style="margin-top: 4px;">PASSWORD</div>
-                <div class="voucher-code" style="font-size: 12px;">{{ $v->password }}</div>
-                @endif
+@php
+    $query = ['v' => $v->username];
+    if ($v->password && $v->password !== $v->username) {
+        $query['p'] = $v->password;
+    }
+    $loginUrl = 'http://www.alfakeys.com/login?' . http_build_query($query);
+@endphp
+
+<img class="voucher-qr" alt="QR {{ $v->username }}"
+     src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&margin=0&data={{ urlencode($loginUrl) }}">
+
+                <div class="voucher-info">
+                    <div class="voucher-code">{{ $v->username }}</div>
+                    @if($v->username !== $v->password && $v->password)
+                    <div class="voucher-code-label" style="margin-top: 2px;">PASSWORD</div>
+                    <div class="voucher-code">{{ $v->password }}</div>
+                    @endif
+                </div>
             </div>
 
             <div class="voucher-footer">
-                <div class="voucher-duration">
-                    <svg style="width: 10px; height: 10px;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    {{ $v->package->session_timeout ?? 'Active' }}
-                </div>
                 <div class="voucher-price">{{ $v->package->name ?? '-' }}</div>
             </div>
         </div>

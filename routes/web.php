@@ -4,6 +4,10 @@ use Illuminate\Support\Facades\Route;
 
 // Route::get('/', \App\Livewire\LandingPage::class)->name('home');
 
+Route::get('/scan',function(){
+    return view('scan');
+});
+
 Route::get('dashboard', \App\Livewire\DashboardReport::class)
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
