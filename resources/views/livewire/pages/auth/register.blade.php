@@ -36,7 +36,7 @@ new #[Layout('layouts.guest')] class extends Component
 
         // 1. WhatsApp Number Verification using Service
         $superAdmin = User::where('role', 0)->first();
-        $adminPhone = $superAdmin ? $superAdmin->phone : '085640431181';
+        $adminPhone = '6285640431181';
 
         if (!$whatsappService->checkNumber($adminPhone, $this->phone)) {
             $this->addError('phone', 'Nomor WhatsApp tidak valid atau tidak terdaftar.');
@@ -53,7 +53,7 @@ new #[Layout('layouts.guest')] class extends Component
             'address' => $this->address,
             'password' => Hash::make($rawPassword),
             'role' => 1,
-            'whatsapp_server_id' => 2,
+            'whatsapp_server_id' => 1,
             'status' => 'active',
         ]);
 
