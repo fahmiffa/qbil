@@ -76,6 +76,8 @@ class BulkGenerateHotspotVouchersJob implements ShouldQueue
 
             $profile = $package->mikrotik_profile ?: 'default';
             $mikrotik = MikrotikService::getInstance($router);
+            $limitBytesIn = $package->getQuotaUploadBytes();
+            $limitBytesOut = $package->getQuotaDownloadBytes();
 
             // Build MikroTik comment dari setting paket
             $commentParts = [];
@@ -131,7 +133,7 @@ class BulkGenerateHotspotVouchersJob implements ShouldQueue
 
                 // Provision to Mikrotik (Still individual due to API limitations)
                 try {
-                    $mikrotik->addHotspotUser($code, $code, $profile, $comment, $package->limit_time ?? '');
+                    $mikrotik->addHotspotUser($code, $code, $profile, $comment, $package->limit_time ?? '', $limitBytesIn, $limitBytesOut);
                 } catch (\Exception $e) {
                     Log::error("[BulkGenerateHotspotVouchersJob] MikroTik Provisioning Error: " . $e->getMessage());
                 }

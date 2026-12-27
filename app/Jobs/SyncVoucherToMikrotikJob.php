@@ -45,6 +45,9 @@ class SyncVoucherToMikrotikJob implements ShouldQueue
             if ($package->valid_duration) $commentParts[] = 'valid:' . $package->valid_duration;
             $comment = !empty($commentParts) ? implode('|', $commentParts) : 'ebilling';
 
+            $limitBytesIn = $package->getQuotaUploadBytes() ?? 0;
+            $limitBytesOut = $package->getQuotaDownloadBytes() ?? 0;
+
             foreach ($order->hotspotUsers as $v) {
                 try {
                     $mikrotik->updateHotspotUser(
@@ -53,7 +56,9 @@ class SyncVoucherToMikrotikJob implements ShouldQueue
                         $v->password,
                         $v->profile,
                         $comment,
-                        $package->limit_time ?? ''
+                        $package->limit_time ?? '',
+                        $limitBytesIn,
+                        $limitBytesOut
                     );
                 } catch (\Exception $e) {
                     \Illuminate\Support\Facades\Log::error("[SyncVoucherToMikrotikJob] Error syncing voucher {$v->username}: " . $e->getMessage());

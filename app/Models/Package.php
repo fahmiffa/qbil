@@ -13,11 +13,120 @@ class Package extends Model
         'name', 'price', 'speed_download', 'speed_upload', 'mikrotik_profile',
         'user_id', 'router_id', 'tipe', 'limit_time', 'masa_aktif', 'valid_duration', 'address_pool',
         'burst_upload', 'burst_download', 'burst_threshold', 'limit_at', 'burst_duration', 'priority',
+        'quota_upload', 'quota_download',
     ];
 
     protected $casts = [
         'price' => 'integer',
     ];
+
+    public const HOTSPOT_QUOTA_SCRIPT_START = '# qbill-quota-start';
+    public const HOTSPOT_QUOTA_SCRIPT_END = '# qbill-quota-end';
+
+    /**
+     * Konversi kuota (contoh: "5G", "500M", "1024K") ke bytes.
+     * Mengembalikan null jika kosong/tidak valid (berarti unlimited).
+     */
+    public static function parseQuotaToBytes($quota): ?int
+    {
+        if ($quota === null) return null;
+
+        $quota = trim((string) $quota);
+        if ($quota === '') return null;
+
+        if (!preg_match('/^(\d+(?:\.\d+)?)\s*([KMGT]?)B?$/i', $quota, $m)) {
+            return null;
+        }
+
+        $value = (float) $m[1];
+        if ($value <= 0) return null;
+
+        $unit = strtoupper($m[2] ?? '');
+        $multiplier = match ($unit) {
+            'K' => 1024,
+            'M' => 1048576,
+            'G' => 1073741824,
+            'T' => 1099511627776,
+            default => 1,
+        };
+
+        return (int) round($value * $multiplier);
+    }
+
+    public function getQuotaUploadBytes(): ?int
+    {
+        return self::parseQuotaToBytes($this->quota_upload);
+    }
+
+    public function getQuotaDownloadBytes(): ?int
+    {
+        return self::parseQuotaToBytes($this->quota_download);
+    }
+
+    /**
+     * Script on-login MikroTik untuk menerapkan kuota per user pada profile ini.
+     * limit-bytes-in = upload, limit-bytes-out = download.
+     */
+    public function getHotspotQuotaScript(): ?string
+    {
+        $uploadBytes = $this->getQuotaUploadBytes();
+        $downloadBytes = $this->getQuotaDownloadBytes();
+
+        if ($uploadBytes === null && $downloadBytes === null) {
+            return null;
+        }
+
+        $limitIn = $uploadBytes ?? 0;
+        $limitOut = $downloadBytes ?? 0;
+
+        return self::HOTSPOT_QUOTA_SCRIPT_START . "\n"
+            . ':local qbillHotspotUser [/ip hotspot user find name=$user]' . "\n"
+            . ':if ([:len $qbillHotspotUser] > 0) do={' . "\n"
+            . "    /ip hotspot user set \$qbillHotspotUser limit-bytes-in={$limitIn} limit-bytes-out={$limitOut}\n"
+            . '}' . "\n"
+            . self::HOTSPOT_QUOTA_SCRIPT_END;
+    }
+
+    /**
+     * Gabungkan script kuota ke on-login profile yang sudah ada tanpa menghapus script lain.
+     */
+    public function mergeHotspotOnLogin(?string $existingOnLogin): string
+    {
+        $existing = (string) ($existingOnLogin ?? '');
+        $pattern = '/\s*' . preg_quote(self::HOTSPOT_QUOTA_SCRIPT_START, '/')
+            . '.*?' . preg_quote(self::HOTSPOT_QUOTA_SCRIPT_END, '/') . '\s*/s';
+
+        $base = trim((string) preg_replace($pattern, "\n", $existing));
+        $quotaScript = $this->getHotspotQuotaScript();
+
+        if ($quotaScript === null) {
+            return $base;
+        }
+
+        return $base === '' ? $quotaScript : $base . "\n" . $quotaScript;
+    }
+
+    /**
+     * Ambil nilai limit-bytes-in/out (bytes) dari script on-login, jika ada.
+     *
+     * @return array{upload: ?int, download: ?int}
+     */
+    public static function extractQuotaBytesFromOnLogin(?string $onLogin): array
+    {
+        $upload = null;
+        $download = null;
+
+        if ($onLogin) {
+            if (preg_match('/limit-bytes-in=(\d+)/', $onLogin, $m) && (int) $m[1] > 0) {
+                $upload = (int) $m[1];
+            }
+            if (preg_match('/limit-bytes-out=(\d+)/', $onLogin, $m) && (int) $m[1] > 0) {
+                $download = (int) $m[1];
+            }
+        }
+
+        return ['upload' => $upload, 'download' => $download];
+    }
 
     /**
      * Konversi string durasi MikroTik (contoh: "1d", "12h", "30d") ke detik.

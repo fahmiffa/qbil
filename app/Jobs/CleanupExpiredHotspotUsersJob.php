@@ -81,6 +81,17 @@ class CleanupExpiredHotspotUsersJob implements ShouldQueue
                         continue;
                     }
 
+                    // --- QUOTA: Jika kuota upload/download sudah habis, hapus walau masa aktif belum habis ---
+                    if ($this->isQuotaReached($dbUser->package, $mkUser)) {
+                        $bytesIn  = (int) ($mkUser['bytes-in'] ?? 0);
+                        $bytesOut = (int) ($mkUser['bytes-out'] ?? 0);
+
+                        $mikrotik->removeHotspotUser($dbUser->username);
+                        $dbUser->delete();
+                        Log::info("[Cleanup][Quota] Deleted user: {$dbUser->username} (bytes-in: {$bytesIn}, bytes-out: {$bytesOut})");
+                        continue;
+                    }
+
                     $uptime    = $mkUser['uptime'] ?? '0s';
                     $uptimeSec = $this->parseMikrotikTime($uptime);
 
@@ -131,6 +142,33 @@ class CleanupExpiredHotspotUsersJob implements ShouldQueue
             return trim($m[1]);
         }
         return '';
+    }
+
+    /**
+     * Cek apakah pemakaian kuota upload/download user sudah mencapai batas paket.
+     * bytes-in = upload, bytes-out = download (sama dengan limit-bytes-in/out).
+     */
+    private function isQuotaReached(?Package $package, array $mkUser): bool
+    {
+        if (!$package) {
+            return false;
+        }
+
+        $quotaUpload   = $package->getQuotaUploadBytes();
+        $quotaDownload = $package->getQuotaDownloadBytes();
+
+        $bytesIn  = (int) ($mkUser['bytes-in'] ?? 0);
+        $bytesOut = (int) ($mkUser['bytes-out'] ?? 0);
+
+        if ($quotaUpload !== null && $bytesIn >= $quotaUpload) {
+            return true;
+        }
+
+        if ($quotaDownload !== null && $bytesOut >= $quotaDownload) {
+            return true;
+        }
+
+        return false;
     }
 
     /**

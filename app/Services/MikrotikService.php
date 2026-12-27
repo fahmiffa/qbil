@@ -124,7 +124,7 @@ class MikrotikService
         });
     }
 
-    public function addHotspotProfileFull(string $name, string $rateLimit, string $sharedUsers = '1', string $addressPool = 'none', string $sessionTimeout = '8h'): void
+    public function addHotspotProfileFull(string $name, string $rateLimit, string $sharedUsers = '1', string $addressPool = 'none', string $sessionTimeout = '8h', ?string $onLogin = null): void
     {
         $query = (new Query('/ip/hotspot/user/profile/add'))
             ->equal('name', $name)
@@ -134,10 +134,15 @@ class MikrotikService
             ->equal('session-timeout', '8h')
             ->equal('add-mac-cookie', 'yes');
 
+        if ($onLogin !== null && $onLogin !== '') {
+            $query->equal('on-login', $onLogin);
+        }
+
         $this->client->query($query)->read();
+        $this->clearCache();
     }
 
-    public function updateHotspotProfileFull(string $id, string $name, string $rateLimit, string $sharedUsers = '1', string $addressPool = 'none', string $sessionTimeout = '8h'): void
+    public function updateHotspotProfileFull(string $id, string $name, string $rateLimit, string $sharedUsers = '1', string $addressPool = 'none', string $sessionTimeout = '8h', ?string $onLogin = null): void
     {
         $query = (new Query('/ip/hotspot/user/profile/set'))
             ->equal('.id', $id)
@@ -148,7 +153,53 @@ class MikrotikService
             ->equal('session-timeout', '8h')
             ->equal('add-mac-cookie', 'yes');
 
+        if ($onLogin !== null) {
+            $query->equal('on-login', $onLogin);
+        }
+
         $this->client->query($query)->read();
+        $this->clearCache();
+    }
+
+    public function updateHotspotProfileOnLogin(string $id, string $onLogin): void
+    {
+        $query = (new Query('/ip/hotspot/user/profile/set'))
+            ->equal('.id', $id)
+            ->equal('on-login', $onLogin);
+
+        $this->client->query($query)->read();
+        $this->clearCache();
+    }
+
+    /**
+     * Sinkronkan kuota (limit-bytes-in/out) ke semua user hotspot pada profile tertentu.
+     * Nilai null/0 berarti unlimited.
+     */
+    public function syncHotspotProfileUsersQuota(string $profileName, ?int $limitBytesIn, ?int $limitBytesOut): void
+    {
+        $query = (new Query('/ip/hotspot/user/print'))->where('profile', $profileName);
+        $users = $this->client->query($query)->read();
+
+        $targetIn = (string) ($limitBytesIn ?? 0);
+        $targetOut = (string) ($limitBytesOut ?? 0);
+
+        foreach ($users as $user) {
+            if (empty($user['.id'])) continue;
+
+            $currentIn = (string) ($user['limit-bytes-in'] ?? '0');
+            $currentOut = (string) ($user['limit-bytes-out'] ?? '0');
+
+            if ($currentIn === $targetIn && $currentOut === $targetOut) {
+                continue;
+            }
+
+            $setQuery = (new Query('/ip/hotspot/user/set'))
+                ->equal('.id', $user['.id'])
+                ->equal('limit-bytes-in', $targetIn)
+                ->equal('limit-bytes-out', $targetOut);
+
+            $this->client->query($setQuery)->read();
+        }
     }
 
     public function removeHotspotProfile(string $id): void
@@ -349,7 +400,7 @@ class MikrotikService
         return $this->client->query($query)->read();
     }
 
-    public function addHotspotUser(string $username, string $password, string $profile, string $comment = '', string $limitUptime = ''): void
+    public function addHotspotUser(string $username, string $password, string $profile, string $comment = '', string $limitUptime = '', ?int $limitBytesIn = null, ?int $limitBytesOut = null): void
     {
         $query = (new Query('/ip/hotspot/user/add'))
             ->equal('name', $username)
@@ -360,10 +411,16 @@ class MikrotikService
         if ($limitUptime) {
             $query->equal('limit-uptime', $limitUptime);
         }
+        if ($limitBytesIn !== null) {
+            $query->equal('limit-bytes-in', (string) $limitBytesIn);
+        }
+        if ($limitBytesOut !== null) {
+            $query->equal('limit-bytes-out', (string) $limitBytesOut);
+        }
         $this->client->query($query)->read();
     }
 
-    public function updateHotspotUser(string $oldUsername, string $newUsername, string $password, string $profile, string $comment = '', string $limitUptime = ''): void
+    public function updateHotspotUser(string $oldUsername, string $newUsername, string $password, string $profile, string $comment = '', string $limitUptime = '', ?int $limitBytesIn = null, ?int $limitBytesOut = null): void
     {
         $query = (new Query('/ip/hotspot/user/print'))->where('name', $oldUsername);
         $users = $this->client->query($query)->read();
@@ -376,10 +433,12 @@ class MikrotikService
 
             if ($comment) $setQuery->equal('comment', $comment);
             if ($limitUptime) $setQuery->equal('limit-uptime', $limitUptime);
+            if ($limitBytesIn !== null) $setQuery->equal('limit-bytes-in', (string) $limitBytesIn);
+            if ($limitBytesOut !== null) $setQuery->equal('limit-bytes-out', (string) $limitBytesOut);
 
             $this->client->query($setQuery)->read();
         } else {
-            $this->addHotspotUser($newUsername, $password, $profile, $comment, $limitUptime);
+            $this->addHotspotUser($newUsername, $password, $profile, $comment, $limitUptime, $limitBytesIn, $limitBytesOut);
         }
     }
 

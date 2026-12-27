@@ -70,6 +70,7 @@
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Nama Paket</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Profile MikroTik</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Kecepatan (Up/Down)</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Kuota (Up/Down)</th>
                                 <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Harga</th>
                                 <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Aksi</th>
                             </tr>
@@ -89,6 +90,15 @@
                                     <span class="text-xs bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-300 px-2 py-1 rounded-md">{{ $p['speed_download'] }}</span>
                                     @else
                                     <span class="text-gray-400 dark:text-slate-500 italic text-xs">unlimited / default</span>
+                                    @endif
+                                </td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-slate-400">
+                                    @if(!empty($p['quota_upload']) || !empty($p['quota_download']))
+                                    <span class="text-xs bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-400 px-2 py-1 rounded-md">{{ $p['quota_upload'] ?? '∞' }}</span>
+                                    <span class="text-slate-400 mx-1">/</span>
+                                    <span class="text-xs bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-400 px-2 py-1 rounded-md">{{ $p['quota_download'] ?? '∞' }}</span>
+                                    @else
+                                    <span class="text-gray-400 dark:text-slate-500 italic text-xs">Unlimited</span>
                                     @endif
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-emerald-600 dark:text-emerald-400">
@@ -121,7 +131,7 @@
                             </tr>
                             @empty
                             <tr>
-                                <td colspan="6" class="px-6 py-16 text-center text-gray-400 dark:text-slate-500 italic">Tidak ada Daftar Paket ditemukan.</td>
+                                <td colspan="7" class="px-6 py-16 text-center text-gray-400 dark:text-slate-500 italic">Tidak ada Daftar Paket ditemukan.</td>
                             </tr>
                             @endforelse
                         </tbody>
@@ -177,7 +187,7 @@
                                         @if($sync_mode === 'sync')
                                         <div class="col-span-2">
                                             <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-2">Pilih Profile MikroTik</label>
-                                            <select wire:model="selected_mikrotik_profile" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-orange-500 outline-none transition-colors">
+                                            <select wire:model.live="selected_mikrotik_profile" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-orange-500 outline-none transition-colors">
                                                 <option value="">-- Pilih Profile --</option>
                                                 @foreach($mikrotik_profiles_list as $mp)
                                                 <option value="{{ $mp['name'] }}">{{ $mp['name'] }} ({{ $mp['rate-limit'] ?? 'No Limit' }})</option>
@@ -238,6 +248,41 @@
                                             @error('upload_value') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
                                         </div>
                                         @endif
+
+                                        <div class="col-span-2">
+                                            <div class="rounded-xl border border-dashed border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-900/10 p-3">
+                                                <p class="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-widest mb-3">📶 Kuota Upload &amp; Download (Opsional)</p>
+                                                <div class="grid grid-cols-2 gap-3">
+                                                    <div>
+                                                        <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">Kuota Upload</label>
+                                                        <div class="flex">
+                                                            <input type="number" min="1" step="any" wire:model="quota_upload_value" placeholder="Unlimited"
+                                                                class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-l-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-400 outline-none transition-colors">
+                                                            <select wire:model="quota_upload_unit" class="bg-slate-100 dark:bg-slate-800 border border-l-0 border-slate-200 dark:border-slate-700 rounded-r-lg px-2 py-2 text-sm focus:ring-2 focus:ring-amber-400 outline-none">
+                                                                <option value="M">M</option>
+                                                                <option value="G">G</option>
+                                                                <option value="K">K</option>
+                                                            </select>
+                                                        </div>
+                                                        @error('quota_upload_value') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                                                    </div>
+                                                    <div>
+                                                        <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">Kuota Download</label>
+                                                        <div class="flex">
+                                                            <input type="number" min="1" step="any" wire:model="quota_download_value" placeholder="Unlimited"
+                                                                class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-l-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-400 outline-none transition-colors">
+                                                            <select wire:model="quota_download_unit" class="bg-slate-100 dark:bg-slate-800 border border-l-0 border-slate-200 dark:border-slate-700 rounded-r-lg px-2 py-2 text-sm focus:ring-2 focus:ring-amber-400 outline-none">
+                                                                <option value="M">M</option>
+                                                                <option value="G">G</option>
+                                                                <option value="K">K</option>
+                                                            </select>
+                                                        </div>
+                                                        @error('quota_download_value') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                                                    </div>
+                                                </div>
+                                                <p class="text-[10px] text-slate-400 mt-2 italic">Kosongkan jika tanpa kuota (unlimited). Diterapkan ke limit-bytes-in (upload) / limit-bytes-out (download) di MikroTik.</p>
+                                            </div>
+                                        </div>
 
                                         <div class="col-span-2">
                                             <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-2">Harga (Rp)</label>

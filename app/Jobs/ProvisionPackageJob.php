@@ -62,6 +62,8 @@ class ProvisionPackageJob implements ShouldQueue
 
             if ($this->action === 'delete') {
                 $this->deleteProfile($mikrotik);
+            } elseif ($this->action === 'sync_quota') {
+                $this->syncHotspotQuota($mikrotik);
             } else {
                 $this->upsertProfile($mikrotik, $rateLimit);
             }
@@ -82,11 +84,20 @@ class ProvisionPackageJob implements ShouldQueue
             $addressPool = $this->extraData['address_pool'] ?? 'none';
             $sessionTimeout = $this->extraData['session_timeout'] ?? '8h';
 
+            $onLogin = $this->package->mergeHotspotOnLogin($existing['on-login'] ?? '');
+
             if ($existing) {
-                $mikrotik->updateHotspotProfileFull($existing['.id'], $this->package->mikrotik_profile, $rateLimit, $sharedUsers, $addressPool, $sessionTimeout);
+                $mikrotik->updateHotspotProfileFull($existing['.id'], $this->package->mikrotik_profile, $rateLimit, $sharedUsers, $addressPool, $sessionTimeout, $onLogin);
             } else {
-                $mikrotik->addHotspotProfileFull($this->package->mikrotik_profile, $rateLimit, $sharedUsers, $addressPool, $sessionTimeout);
+                $mikrotik->addHotspotProfileFull($this->package->mikrotik_profile, $rateLimit, $sharedUsers, $addressPool, $sessionTimeout, $onLogin);
             }
+
+            // Sinkronkan kuota ke semua user yang sudah memakai profile ini
+            $mikrotik->syncHotspotProfileUsersQuota(
+                $this->package->mikrotik_profile,
+                $this->package->getQuotaUploadBytes(),
+                $this->package->getQuotaDownloadBytes()
+            );
         } else {
             // PPPOE / PPP
             $profiles = $mikrotik->getPppProfiles();
@@ -101,6 +112,29 @@ class ProvisionPackageJob implements ShouldQueue
                 $mikrotik->addPppProfile($this->package->mikrotik_profile, $rateLimit, $localAddress, $remoteAddress);
             }
         }
+    }
+
+    private function syncHotspotQuota(MikrotikService $mikrotik): void
+    {
+        if (strtoupper($this->package->tipe) !== 'HOTSPOT') {
+            return;
+        }
+
+        $profiles = $mikrotik->getHotspotProfiles();
+        $existing = collect($profiles)->firstWhere('name', $this->package->mikrotik_profile);
+
+        if (!$existing) {
+            return;
+        }
+
+        $onLogin = $this->package->mergeHotspotOnLogin($existing['on-login'] ?? '');
+        $mikrotik->updateHotspotProfileOnLogin($existing['.id'], $onLogin);
+
+        $mikrotik->syncHotspotProfileUsersQuota(
+            $this->package->mikrotik_profile,
+            $this->package->getQuotaUploadBytes(),
+            $this->package->getQuotaDownloadBytes()
+        );
     }
 
     private function deleteProfile(MikrotikService $mikrotik): void

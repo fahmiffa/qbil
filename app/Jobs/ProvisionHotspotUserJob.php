@@ -56,6 +56,8 @@ class ProvisionHotspotUserJob implements ShouldQueue
 
             $limitUptime = '';
             $comment     = 'ebilling';
+            $limitBytesIn = null;
+            $limitBytesOut = null;
 
             if ($this->hotspotUser->package_id) {
                 $package = \App\Models\Package::find($this->hotspotUser->package_id);
@@ -63,6 +65,8 @@ class ProvisionHotspotUserJob implements ShouldQueue
                     if ($package->limit_time) {
                         $limitUptime = $package->limit_time;
                     }
+                    $limitBytesIn = $package->getQuotaUploadBytes() ?? 0;
+                    $limitBytesOut = $package->getQuotaDownloadBytes() ?? 0;
                     // Build comment: masa_aktif:1d|valid:30d
                     $parts = [];
                     if ($package->masa_aktif)    $parts[] = 'masa_aktif:' . $package->masa_aktif;
@@ -82,7 +86,9 @@ class ProvisionHotspotUserJob implements ShouldQueue
                     $this->hotspotUser->password,
                     $this->hotspotUser->profile,
                     $comment,
-                    $limitUptime
+                    $limitUptime,
+                    $limitBytesIn,
+                    $limitBytesOut
                 );
             } else {
                 $mikrotik->addHotspotUser(
@@ -90,7 +96,9 @@ class ProvisionHotspotUserJob implements ShouldQueue
                     $this->hotspotUser->password,
                     $this->hotspotUser->profile,
                     $comment,
-                    $limitUptime
+                    $limitUptime,
+                    $limitBytesIn,
+                    $limitBytesOut
                 );
             }
         } catch (\Exception $e) {

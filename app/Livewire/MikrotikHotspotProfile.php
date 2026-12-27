@@ -26,6 +26,10 @@ class MikrotikHotspotProfile extends Component
     public string $price = '';
     public string $download_value = '10', $download_unit = 'M';
     public string $upload_value = '10', $upload_unit = 'M';
+    public ?string $quota_upload_value = null;
+    public string $quota_upload_unit = 'M';
+    public ?string $quota_download_value = null;
+    public string $quota_download_unit = 'M';
     public string $address_pool = 'none';
     public string $limit_time = '';
     public string $masa_aktif = '';       // Masa aktif setelah login pertama, contoh: "1d"
@@ -93,14 +97,47 @@ class MikrotikHotspotProfile extends Component
 
     public function openCreate(): void
     {
-        $this->reset(['editId', 'name', 'price', 'address_pool', 'limit_time', 'masa_aktif', 'valid_duration', 'download_value', 'download_unit', 'upload_value', 'upload_unit', 'selected_mikrotik_profile', 'sync_mode']);
+        $this->reset(['editId', 'name', 'price', 'address_pool', 'limit_time', 'masa_aktif', 'valid_duration', 'download_value', 'download_unit', 'upload_value', 'upload_unit', 'quota_upload_value', 'quota_upload_unit', 'quota_download_value', 'quota_download_unit', 'selected_mikrotik_profile', 'sync_mode']);
         $this->sync_mode = 'new';
         $this->limit_time = '';
         $this->masa_aktif = '';
         $this->valid_duration = '';
+        $this->quota_upload_value = null;
+        $this->quota_upload_unit = 'M';
+        $this->quota_download_value = null;
+        $this->quota_download_unit = 'M';
         $this->isEditing = false;
         $this->showModal = true;
         $this->loadProfiles();
+    }
+
+    public function updatedSelectedMikrotikProfile($value): void
+    {
+        if (!$value || $this->sync_mode !== 'sync') return;
+
+        $mProfile = collect($this->mikrotik_profiles_list)->firstWhere('name', $value);
+        if (!$mProfile) return;
+
+        $quota = \App\Models\Package::extractQuotaBytesFromOnLogin($mProfile['on-login'] ?? '');
+        [$this->quota_upload_value, $this->quota_upload_unit] = $this->bytesToQuotaInputs($quota['upload']);
+        [$this->quota_download_value, $this->quota_download_unit] = $this->bytesToQuotaInputs($quota['download']);
+    }
+
+    private function bytesToQuotaInputs(?int $bytes, string $defaultUnit = 'M'): array
+    {
+        if ($bytes === null || $bytes <= 0) {
+            return [null, $defaultUnit];
+        }
+
+        foreach (['G' => 1073741824, 'M' => 1048576, 'K' => 1024] as $unit => $multiplier) {
+            if ($bytes >= $multiplier) {
+                $value = $bytes / $multiplier;
+                $formatted = rtrim(rtrim(number_format($value, 2, '.', ''), '0'), '.');
+                return [$formatted, $unit];
+            }
+        }
+
+        return [(string) max(1, (int) round($bytes / 1024)), 'K'];
     }
 
     public function openEdit(string $id): void
@@ -137,6 +174,10 @@ class MikrotikHotspotProfile extends Component
                 $this->upload_unit = strtoupper($m[2]);
             }
 
+            // Split Quota
+            [$this->quota_upload_value, $this->quota_upload_unit] = $this->bytesToQuotaInputs(\App\Models\Package::parseQuotaToBytes($p->quota_upload));
+            [$this->quota_download_value, $this->quota_download_unit] = $this->bytesToQuotaInputs(\App\Models\Package::parseQuotaToBytes($p->quota_download));
+
             $this->isEditing = true;
             $this->showModal = true;
         }
@@ -155,6 +196,20 @@ class MikrotikHotspotProfile extends Component
             $this->price = str_replace('.', '', $this->price);
         }
 
+        if ($this->quota_upload_value === '') {
+            $this->quota_upload_value = null;
+        }
+        if ($this->quota_download_value === '') {
+            $this->quota_download_value = null;
+        }
+
+        $quotaRules = [
+            'quota_upload_value'    => 'nullable|numeric|min:1',
+            'quota_upload_unit'     => 'required|in:K,M,G',
+            'quota_download_value'  => 'nullable|numeric|min:1',
+            'quota_download_unit'   => 'required|in:K,M,G',
+        ];
+
         if ($this->sync_mode === 'sync') {
             $this->validate([
                 'selected_mikrotik_profile' => 'required',
@@ -163,7 +218,7 @@ class MikrotikHotspotProfile extends Component
                 'limit_time' => 'nullable|string',
                 'masa_aktif'    => 'nullable|string',
                 'valid_duration' => 'nullable|string',
-            ]);
+            ] + $quotaRules);
         } else {
             $this->validate([
                 'name'           => 'required|string|max:100',
@@ -173,7 +228,7 @@ class MikrotikHotspotProfile extends Component
                 'limit_time'     => 'nullable|string',
                 'masa_aktif'     => 'nullable|string',
                 'valid_duration' => 'nullable|string',
-            ]);
+            ] + $quotaRules);
         }
 
         try {
@@ -182,6 +237,12 @@ class MikrotikHotspotProfile extends Component
             $profileName = $this->sync_mode === 'sync' ? $this->selected_mikrotik_profile : $this->name;
             $upload = $this->upload_value . $this->upload_unit;
             $download = $this->download_value . $this->download_unit;
+            $quotaUpload = $this->quota_upload_value !== null
+                ? $this->quota_upload_value . $this->quota_upload_unit
+                : null;
+            $quotaDownload = $this->quota_download_value !== null
+                ? $this->quota_download_value . $this->quota_download_unit
+                : null;
             $pool = $this->address_pool;
 
             if ($this->sync_mode === 'sync') {
@@ -206,6 +267,7 @@ class MikrotikHotspotProfile extends Component
 
             if ($this->isEditing) {
                 $package = \App\Models\Package::find($this->editId);
+                $oldProfileName = $package->mikrotik_profile;
 
                 $package->update([
                     'name'             => $this->name,
@@ -213,6 +275,8 @@ class MikrotikHotspotProfile extends Component
                     'price'            => $this->price ?: 0,
                     'speed_upload'     => $upload,
                     'speed_download'   => $download,
+                    'quota_upload'     => $quotaUpload,
+                    'quota_download'   => $quotaDownload,
                     'limit_time'       => $this->limit_time,
                     'masa_aktif'       => $this->masa_aktif,
                     'valid_duration'   => $this->valid_duration,
@@ -220,9 +284,11 @@ class MikrotikHotspotProfile extends Component
 
                 if ($this->sync_mode === 'new') {
                     // Sync ke Mikrotik via Job
-                    \App\Jobs\ProvisionPackageJob::dispatchSync($package, 'update', $package->mikrotik_profile, [
+                    \App\Jobs\ProvisionPackageJob::dispatchSync($package, 'update', $oldProfileName, [
                         'address_pool' => $pool,
                     ]);
+                } elseif ($this->sync_mode === 'sync' && ($quotaUpload !== null || $quotaDownload !== null)) {
+                    \App\Jobs\ProvisionPackageJob::dispatchSync($package, 'sync_quota', $profileName);
                 }
 
                 session()->flash('message', "Profil Hotspot berhasil diperbarui.");
@@ -236,6 +302,8 @@ class MikrotikHotspotProfile extends Component
                     'price'            => $this->price ?: 0,
                     'speed_upload'     => $upload,
                     'speed_download'   => $download,
+                    'quota_upload'     => $quotaUpload,
+                    'quota_download'   => $quotaDownload,
                     'limit_time'       => $this->limit_time,
                     'masa_aktif'       => $this->masa_aktif,
                     'valid_duration'   => $this->valid_duration,
@@ -245,6 +313,8 @@ class MikrotikHotspotProfile extends Component
                     \App\Jobs\ProvisionPackageJob::dispatchSync($package, 'create', null, [
                         'address_pool' => $pool,
                     ]);
+                } elseif ($this->sync_mode === 'sync' && ($quotaUpload !== null || $quotaDownload !== null)) {
+                    \App\Jobs\ProvisionPackageJob::dispatchSync($package, 'sync_quota', $profileName);
                 }
 
                 session()->flash('message', "Profil Hotspot berhasil ditambahkan.");
