@@ -263,7 +263,7 @@
                                                     </select>
                                                 </div>
                                                 @error('quota_value') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-                                                <p class="text-[10px] text-slate-400 mt-2 italic">Kosongkan jika tanpa kuota (unlimited). Dibagi otomatis dengan rasio <strong>Upload : Download = 1 : 3</strong>. Contoh: 40 GB → Upload 10 GB / Download 30 GB.</p>
+                                                <p class="text-[10px] text-slate-400 mt-2 italic">Kosongkan jika tanpa kuota (unlimited). Dibagi otomatis dengan rasio <strong>Upload : Download = 1 : 1</strong>. Contoh: 40 GB → Upload 20 GB / Download 20 GB.</p>
                                             </div>
                                         </div>
 
