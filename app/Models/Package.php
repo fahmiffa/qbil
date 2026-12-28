@@ -64,6 +64,31 @@ class Package extends Model
     }
 
     /**
+     * Format bytes kuota menjadi teks ringkas, contoh: 10G, 500M.
+     */
+    public static function formatQuotaBytes(?int $bytes, int $decimals = 2): string
+    {
+        if ($bytes === null || $bytes <= 0) {
+            return '-';
+        }
+
+        foreach (['T' => 1099511627776, 'G' => 1073741824, 'M' => 1048576, 'K' => 1024] as $unit => $multiplier) {
+            if ($bytes >= $multiplier) {
+                $value = $bytes / $multiplier;
+                $formatted = rtrim(rtrim(number_format($value, $decimals, '.', ''), '0'), '.');
+                return $formatted . $unit;
+            }
+        }
+
+        return $bytes . 'B';
+    }
+
+    public static function formatQuotaForDisplay($quota): string
+    {
+        return self::formatQuotaBytes(self::parseQuotaToBytes($quota));
+    }
+
+    /**
      * Script on-login MikroTik untuk menerapkan kuota per user pada profile ini.
      * limit-bytes-in = upload, limit-bytes-out = download.
      */

@@ -26,10 +26,8 @@ class MikrotikHotspotProfile extends Component
     public string $price = '';
     public string $download_value = '10', $download_unit = 'M';
     public string $upload_value = '10', $upload_unit = 'M';
-    public ?string $quota_upload_value = null;
-    public string $quota_upload_unit = 'M';
-    public ?string $quota_download_value = null;
-    public string $quota_download_unit = 'M';
+    public ?string $quota_value = null;
+    public string $quota_unit = 'G';
     public string $address_pool = 'none';
     public string $limit_time = '';
     public string $masa_aktif = '';       // Masa aktif setelah login pertama, contoh: "1d"
@@ -97,15 +95,13 @@ class MikrotikHotspotProfile extends Component
 
     public function openCreate(): void
     {
-        $this->reset(['editId', 'name', 'price', 'address_pool', 'limit_time', 'masa_aktif', 'valid_duration', 'download_value', 'download_unit', 'upload_value', 'upload_unit', 'quota_upload_value', 'quota_upload_unit', 'quota_download_value', 'quota_download_unit', 'selected_mikrotik_profile', 'sync_mode']);
+        $this->reset(['editId', 'name', 'price', 'address_pool', 'limit_time', 'masa_aktif', 'valid_duration', 'download_value', 'download_unit', 'upload_value', 'upload_unit', 'quota_value', 'quota_unit', 'selected_mikrotik_profile', 'sync_mode']);
         $this->sync_mode = 'new';
         $this->limit_time = '';
         $this->masa_aktif = '';
         $this->valid_duration = '';
-        $this->quota_upload_value = null;
-        $this->quota_upload_unit = 'M';
-        $this->quota_download_value = null;
-        $this->quota_download_unit = 'M';
+        $this->quota_value = null;
+        $this->quota_unit = 'G';
         $this->isEditing = false;
         $this->showModal = true;
         $this->loadProfiles();
@@ -119,11 +115,11 @@ class MikrotikHotspotProfile extends Component
         if (!$mProfile) return;
 
         $quota = \App\Models\Package::extractQuotaBytesFromOnLogin($mProfile['on-login'] ?? '');
-        [$this->quota_upload_value, $this->quota_upload_unit] = $this->bytesToQuotaInputs($quota['upload']);
-        [$this->quota_download_value, $this->quota_download_unit] = $this->bytesToQuotaInputs($quota['download']);
+        $totalBytes = ($quota['upload'] ?? 0) + ($quota['download'] ?? 0);
+        [$this->quota_value, $this->quota_unit] = $this->bytesToQuotaInputs($totalBytes > 0 ? $totalBytes : null);
     }
 
-    private function bytesToQuotaInputs(?int $bytes, string $defaultUnit = 'M'): array
+    private function bytesToQuotaInputs(?int $bytes, string $defaultUnit = 'G'): array
     {
         if ($bytes === null || $bytes <= 0) {
             return [null, $defaultUnit];
@@ -174,9 +170,11 @@ class MikrotikHotspotProfile extends Component
                 $this->upload_unit = strtoupper($m[2]);
             }
 
-            // Split Quota
-            [$this->quota_upload_value, $this->quota_upload_unit] = $this->bytesToQuotaInputs(\App\Models\Package::parseQuotaToBytes($p->quota_upload));
-            [$this->quota_download_value, $this->quota_download_unit] = $this->bytesToQuotaInputs(\App\Models\Package::parseQuotaToBytes($p->quota_download));
+            // Total Quota = upload + download (akan dibagi ulang 1:2 saat disimpan)
+            $uploadBytes = \App\Models\Package::parseQuotaToBytes($p->quota_upload) ?? 0;
+            $downloadBytes = \App\Models\Package::parseQuotaToBytes($p->quota_download) ?? 0;
+            $totalQuotaBytes = $uploadBytes + $downloadBytes;
+            [$this->quota_value, $this->quota_unit] = $this->bytesToQuotaInputs($totalQuotaBytes > 0 ? $totalQuotaBytes : null);
 
             $this->isEditing = true;
             $this->showModal = true;
@@ -196,18 +194,13 @@ class MikrotikHotspotProfile extends Component
             $this->price = str_replace('.', '', $this->price);
         }
 
-        if ($this->quota_upload_value === '') {
-            $this->quota_upload_value = null;
-        }
-        if ($this->quota_download_value === '') {
-            $this->quota_download_value = null;
+        if ($this->quota_value === '') {
+            $this->quota_value = null;
         }
 
         $quotaRules = [
-            'quota_upload_value'    => 'nullable|numeric|min:1',
-            'quota_upload_unit'     => 'required|in:K,M,G',
-            'quota_download_value'  => 'nullable|numeric|min:1',
-            'quota_download_unit'   => 'required|in:K,M,G',
+            'quota_value' => 'nullable|numeric|min:1',
+            'quota_unit'  => 'required|in:K,M,G',
         ];
 
         if ($this->sync_mode === 'sync') {
@@ -237,12 +230,20 @@ class MikrotikHotspotProfile extends Component
             $profileName = $this->sync_mode === 'sync' ? $this->selected_mikrotik_profile : $this->name;
             $upload = $this->upload_value . $this->upload_unit;
             $download = $this->download_value . $this->download_unit;
-            $quotaUpload = $this->quota_upload_value !== null
-                ? $this->quota_upload_value . $this->quota_upload_unit
-                : null;
-            $quotaDownload = $this->quota_download_value !== null
-                ? $this->quota_download_value . $this->quota_download_unit
-                : null;
+            $quotaUpload = null;
+            $quotaDownload = null;
+            if ($this->quota_value !== null) {
+                $totalQuotaBytes = \App\Models\Package::parseQuotaToBytes($this->quota_value . $this->quota_unit);
+                if ($totalQuotaBytes !== null) {
+                    // Rasio upload : download = 1 : 2
+                    $uploadBytes = (int) round($totalQuotaBytes / 3);
+                    $downloadBytes = $totalQuotaBytes - $uploadBytes;
+
+                    // Simpan dalam bytes (format angka murni) agar presisi
+                    $quotaUpload = (string) $uploadBytes;
+                    $quotaDownload = (string) $downloadBytes;
+                }
+            }
             $pool = $this->address_pool;
 
             if ($this->sync_mode === 'sync') {

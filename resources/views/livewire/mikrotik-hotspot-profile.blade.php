@@ -94,9 +94,9 @@
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-slate-400">
                                     @if(!empty($p['quota_upload']) || !empty($p['quota_download']))
-                                    <span class="text-xs bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-400 px-2 py-1 rounded-md">{{ $p['quota_upload'] ?? '∞' }}</span>
+                                    <span class="text-xs bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-400 px-2 py-1 rounded-md">{{ !empty($p['quota_upload']) ? \App\Models\Package::formatQuotaForDisplay($p['quota_upload']) : '∞' }}</span>
                                     <span class="text-slate-400 mx-1">/</span>
-                                    <span class="text-xs bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-400 px-2 py-1 rounded-md">{{ $p['quota_download'] ?? '∞' }}</span>
+                                    <span class="text-xs bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-400 px-2 py-1 rounded-md">{{ !empty($p['quota_download']) ? \App\Models\Package::formatQuotaForDisplay($p['quota_download']) : '∞' }}</span>
                                     @else
                                     <span class="text-gray-400 dark:text-slate-500 italic text-xs">Unlimited</span>
                                     @endif
@@ -251,36 +251,19 @@
 
                                         <div class="col-span-2">
                                             <div class="rounded-xl border border-dashed border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-900/10 p-3">
-                                                <p class="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-widest mb-3">📶 Kuota Upload &amp; Download (Opsional)</p>
-                                                <div class="grid grid-cols-2 gap-3">
-                                                    <div>
-                                                        <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">Kuota Upload</label>
-                                                        <div class="flex">
-                                                            <input type="number" min="1" step="any" wire:model="quota_upload_value" placeholder="Unlimited"
-                                                                class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-l-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-400 outline-none transition-colors">
-                                                            <select wire:model="quota_upload_unit" class="bg-slate-100 dark:bg-slate-800 border border-l-0 border-slate-200 dark:border-slate-700 rounded-r-lg px-2 py-2 text-sm focus:ring-2 focus:ring-amber-400 outline-none">
-                                                                <option value="M">M</option>
-                                                                <option value="G">G</option>
-                                                                <option value="K">K</option>
-                                                            </select>
-                                                        </div>
-                                                        @error('quota_upload_value') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-                                                    </div>
-                                                    <div>
-                                                        <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">Kuota Download</label>
-                                                        <div class="flex">
-                                                            <input type="number" min="1" step="any" wire:model="quota_download_value" placeholder="Unlimited"
-                                                                class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-l-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-400 outline-none transition-colors">
-                                                            <select wire:model="quota_download_unit" class="bg-slate-100 dark:bg-slate-800 border border-l-0 border-slate-200 dark:border-slate-700 rounded-r-lg px-2 py-2 text-sm focus:ring-2 focus:ring-amber-400 outline-none">
-                                                                <option value="M">M</option>
-                                                                <option value="G">G</option>
-                                                                <option value="K">K</option>
-                                                            </select>
-                                                        </div>
-                                                        @error('quota_download_value') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-                                                    </div>
+                                                <p class="text-[10px] font-bold text-amber-600 dark:text-amber-400 uppercase tracking-widest mb-3">📶 Kuota Total (Opsional)</p>
+                                                <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1">Kuota</label>
+                                                <div class="flex">
+                                                    <input type="number" min="1" step="any" wire:model="quota_value" placeholder="Contoh: 30"
+                                                        class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-l-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-400 outline-none transition-colors">
+                                                    <select wire:model="quota_unit" class="bg-slate-100 dark:bg-slate-800 border border-l-0 border-slate-200 dark:border-slate-700 rounded-r-lg px-2 py-2 text-sm focus:ring-2 focus:ring-amber-400 outline-none">
+                                                        <option value="G">GB</option>
+                                                        <option value="M">MB</option>
+                                                        <option value="K">KB</option>
+                                                    </select>
                                                 </div>
-                                                <p class="text-[10px] text-slate-400 mt-2 italic">Kosongkan jika tanpa kuota (unlimited). Diterapkan ke limit-bytes-in (upload) / limit-bytes-out (download) di MikroTik.</p>
+                                                @error('quota_value') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
+                                                <p class="text-[10px] text-slate-400 mt-2 italic">Kosongkan jika tanpa kuota (unlimited). Dibagi otomatis dengan rasio <strong>Upload : Download = 1 : 2</strong>. Contoh: 30 GB → Upload 10 GB / Download 20 GB.</p>
                                             </div>
                                         </div>
 
