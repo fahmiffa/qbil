@@ -170,7 +170,7 @@ class MikrotikHotspotProfile extends Component
                 $this->upload_unit = strtoupper($m[2]);
             }
 
-            // Total Quota = upload + download (akan dibagi ulang 1:2 saat disimpan)
+            // Total Quota = upload + download (akan dibagi ulang 1:3 saat disimpan)
             $uploadBytes = \App\Models\Package::parseQuotaToBytes($p->quota_upload) ?? 0;
             $downloadBytes = \App\Models\Package::parseQuotaToBytes($p->quota_download) ?? 0;
             $totalQuotaBytes = $uploadBytes + $downloadBytes;
@@ -235,8 +235,8 @@ class MikrotikHotspotProfile extends Component
             if ($this->quota_value !== null) {
                 $totalQuotaBytes = \App\Models\Package::parseQuotaToBytes($this->quota_value . $this->quota_unit);
                 if ($totalQuotaBytes !== null) {
-                    // Rasio upload : download = 1 : 2
-                    $uploadBytes = (int) round($totalQuotaBytes / 3);
+                    // Rasio upload : download = 1 : 3
+                    $uploadBytes = (int) round($totalQuotaBytes / 4);
                     $downloadBytes = $totalQuotaBytes - $uploadBytes;
 
                     // Simpan dalam bytes (format angka murni) agar presisi

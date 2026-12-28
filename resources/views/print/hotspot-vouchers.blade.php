@@ -163,6 +163,19 @@
             color: #059669;
         }
 
+        .voucher-quota {
+            font-size: 6.5px;
+            font-weight: 700;
+            color: #b45309;
+            margin-top: 3px;
+            line-height: 1.2;
+        }
+
+        .voucher-quota span {
+            font-weight: 600;
+            color: #6b7280;
+        }
+
         /* Floating buttons */
         .no-print {
             position: fixed;
@@ -244,6 +257,18 @@
                 @if($v->username !== $v->password && $v->password)
                 <div class="voucher-code-label" style="margin-top: 4px;">PASSWORD</div>
                 <div class="voucher-code" style="font-size: 12px;">{{ $v->password }}</div>
+                @endif
+
+                @php
+                    $quotaUploadBytes = $v->package?->getQuotaUploadBytes();
+                    $quotaDownloadBytes = $v->package?->getQuotaDownloadBytes();
+                    $quotaTotalBytes = ($quotaUploadBytes ?? 0) + ($quotaDownloadBytes ?? 0);
+                @endphp
+                @if($quotaTotalBytes > 0)
+                <div class="voucher-quota">
+                    Kuota {{ \App\Models\Package::formatQuotaBytes($quotaTotalBytes) }}
+                    <span>(Up {{ $quotaUploadBytes !== null ? \App\Models\Package::formatQuotaBytes($quotaUploadBytes) : '∞' }} / Down {{ $quotaDownloadBytes !== null ? \App\Models\Package::formatQuotaBytes($quotaDownloadBytes) : '∞' }})</span>
+                </div>
                 @endif
             </div>
 
